@@ -44,8 +44,9 @@ header nav{display:flex;gap:8px;flex-wrap:wrap}
 <header class="band">
   <h1><img src="icon-192.png" alt="">Rootmap</h1>
   <nav>
-    <button class="pill" id="helpBtn">How to play</button>
+    <button class="pill" id="createBtn">Create</button>
     <button class="pill" id="newBtn">Practice</button>
+    <button class="pill" id="helpBtn" aria-label="How to play" style="padding:0;width:44px">?</button>
   </nav>
 </header>
 
@@ -102,6 +103,94 @@ html:has(.ov:not([hidden])){overflow:hidden}
     </div>
     <div id="wDate"></div>
     <small class="copy">© 2026 Ryan Hunt. All rights reserved.</small>
+  </div>
+</section>
+<style>
+.page{align-items:start}
+.page>div{text-align:left;justify-items:stretch;max-width:640px;padding-block:8px 40px}
+.page h2{margin:0;font-family:'Archivo Black',Archivo,sans-serif;font-weight:400;font-size:clamp(26px,6vw,34px);line-height:1.05;color:var(--gold)}
+.page p{margin:0;color:var(--soft)}
+.top2{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fld{display:grid;gap:6px}
+.fld label{font-weight:600}
+.fld small{color:var(--soft);font-size:13px}
+.fld input,.fld textarea{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:2px solid var(--edge);background:var(--deep);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif}
+.fld textarea{min-height:110px;resize:vertical}
+.fld input:focus,.fld textarea:focus{outline:none;border-color:var(--gold)}
+.rowx{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rowx input{flex:1 1 200px}
+#cChips{display:flex;gap:5px;flex-wrap:wrap}
+#cChips span{width:34px;height:40px;display:grid;place-items:center;border-radius:6px 6px 12px 12px;font-weight:800;text-transform:uppercase;background:var(--tile);color:var(--soft);box-shadow:inset 0 0 0 2px var(--edge)}
+#cChips span.on{background:var(--hit);color:var(--deep);box-shadow:none}
+#cPrev{font-size:18px;line-height:1.9;min-height:28px}
+#cPrev .x{color:var(--bad);text-decoration:underline wavy;text-underline-offset:4px}
+#cPrev .rt{background:var(--crown);color:var(--bulb);padding:1px 6px;border-radius:5px;font-weight:800}
+#cCheck{display:grid;gap:4px;padding:0;margin:0;list-style:none;font-size:15px}
+#cCheck li{color:var(--soft)}#cCheck li.ok{color:var(--hit)}
+#cCheck li::before{content:'○ ';}#cCheck li.ok::before{content:'● '}
+#cDone{display:grid;gap:10px;justify-items:center;text-align:center;padding:18px;border-radius:16px;background:var(--deep);border:1px solid var(--edge)}
+#cDone[hidden]{display:none}
+#subs{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+#subs li{padding:12px 14px;border-radius:12px;background:var(--tile);display:grid;gap:4px}
+#subs q{quotes:none}
+#subs small{color:var(--soft);font-size:13px}
+#subs b{color:var(--gold);font-weight:600}
+#fame{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+#fame li{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--tile)}
+#fame li strong{font-size:18px}
+#fame li small{display:block;color:var(--soft);font-size:13px}
+#fameEmpty{display:grid;gap:12px;justify-items:center;text-align:center;padding:24px;border-radius:18px;background:var(--deep);border:1px dashed var(--edge)}
+#fameEmpty[hidden]{display:none}
+</style>
+<section id="create" class="ov page" hidden role="dialog" aria-modal="true" aria-labelledby="cTitle">
+  <div>
+    <div class="top2"><h2 id="cTitle">Grow a rootmap</h2><button class="pill" id="cClose">Done</button></div>
+    <p>Pick a word, then write a sentence that starts with it. Every other word may use only that word's letters, and together they must use all of them. Letters can repeat. Send it in, and if it's picked, it joins the daily puzzles and your name goes in the Hall of Roots.</p>
+    <div class="fld">
+      <label for="cRoot">Your root word</label>
+      <div class="rowx"><input id="cRoot" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="like porcupine"><button class="pill" id="cSuggest" type="button">Suggest one</button></div>
+      <small>One word, 5 to 14 letters. Longer words with common letters are easier to write with.</small>
+    </div>
+    <div id="cChips" aria-label="Root letters used"></div>
+    <div class="fld">
+      <label for="cSent">Your sentence</label>
+      <textarea id="cSent" spellcheck="false" placeholder="Start with your root word…"></textarea>
+    </div>
+    <div id="cPrev" aria-live="polite"></div>
+    <ul id="cCheck"></ul>
+    <div class="fld">
+      <label for="cCat">Category clue</label>
+      <input id="cCat" maxlength="40" autocomplete="off" placeholder="like an animal, a fruit, a holiday treat">
+      <small>Players see this hint. Start with a or an, and don't give the word away.</small>
+    </div>
+    <div class="fld">
+      <label for="cName">Your name for the Hall of Roots</label>
+      <input id="cName" maxlength="30" autocomplete="nickname" placeholder="First name or nickname">
+    </div>
+    <div class="rowx"><button class="pill go" id="cSubmit" disabled>Submit for review</button><span id="cWhy" style="color:var(--soft);font-size:14px"></span></div>
+    <div id="cDone" hidden>
+      <img src="taproot.jpg" alt="Taproot holding up your rootmap" width="110" height="110" style="border-radius:18px">
+      <strong style="font-size:20px">Planted! Your rootmap is in review.</strong>
+      <p>If it's picked, it joins the daily puzzles and you'll take a spot in the Hall of Roots.</p>
+      <button class="pill" id="cAnother">Write another</button>
+    </div>
+    <h3 style="margin:8px 0 0">Your submissions</h3>
+    <p id="subsEmpty">Nothing yet. Your submitted rootmaps show up here with their status.</p>
+    <ul id="subs"></ul>
+    <p style="font-size:13px">In this test version, submissions are saved on this device. The finished app will send them in for review.</p>
+  </div>
+</section>
+<section id="hall" class="ov page" hidden role="dialog" aria-modal="true" aria-labelledby="hTitle">
+  <div>
+    <div class="top2"><h2 id="hTitle">Hall of Roots</h2><button class="pill" id="hClose">Done</button></div>
+    <p>Players whose rootmaps were picked for the daily puzzle.</p>
+    <ul id="fame"></ul>
+    <div id="fameEmpty">
+      <img src="taproot.jpg" alt="" width="120" height="120" style="border-radius:20px">
+      <strong style="font-size:20px">No one here yet.</strong>
+      <p>Write a rootmap and send it in. The first pick gets the top spot.</p>
+      <button class="pill go" id="hCreate">Grow a rootmap</button>
+    </div>
   </div>
 </section>
 <section id="imgModal" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="imgTitle">
@@ -219,7 +308,7 @@ main{max-width:720px;margin:0 auto;padding-block:20px 8px;display:grid;gap:16px}
 </style>
 <section id="end" class="band">
   <div>
-    <h2>Your garden</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Your garden</h2><button class="pill" id="hallBtn">Hall of Roots</button></div>
     <div id="stats"></div>
     <div id="bars"></div>
     <p>A new rootmap grows each day. Practice rounds don't count toward your stats.</p>
@@ -414,7 +503,44 @@ function drawGuide(){
 }
 function openGuide(){gi=0;$('welcome').hidden=true;$('guide').hidden=false;drawGuide();$('gNext').focus()}
 function closeAll(){$('welcome').hidden=true;$('guide').hidden=true;store.set('rootmap-seen-guide',true)}
-const overlay=()=>!$('welcome').hidden||!$('guide').hidden||!$('imgModal').hidden;
+const overlay=()=>!$('welcome').hidden||!$('guide').hidden||!$('imgModal').hidden||!$('create').hidden||!$('hall').hidden;
+// Hall of Roots: featured players, added here when a submission is picked
+const FAME=[];
+// Create a rootmap
+const SUGGEST=['porcupine','flamingo','umbrella','volcano','waterslide','snowstorm','pineapple','avocado','strawberries','sandpaper','motorboat','sunflowers','marigold','gingersnap','firefighter','basketballs','ponytail','toothpaste','dreamcatcher','windowsill','parachute','cartwheel','pumpkins','bubblegum','overalls','tablecloth','headstand','starboard'].filter(w=>!PUZ.some(p=>p.root===w));
+function cCheck(){
+  const root=$('cRoot').value.toLowerCase().replace(/[^a-z]/g,''),set=new Set(root),txt=$('cSent').value.trim();
+  const words=txt?txt.split(/\s+/):[],parts=words.map(w=>({w,c:w.toLowerCase().replace(/[^a-z]/g,'')}));
+  const used=new Set();parts.slice(1).forEach(p=>{if([...p.c].every(x=>set.has(x)))[...p.c].forEach(x=>used.add(x))});
+  $('cChips').innerHTML=root?[...set].map(c=>`<span class="${used.has(c)?'on':''}">${c}</span>`).join(''):'';
+  $('cPrev').innerHTML=parts.map((p,i)=>i===0?`<span class="${p.c===root&&root?'rt':'x'}">${esc(p.w)}</span>`:[...p.w].map(ch=>{const l=ch.toLowerCase();return /[a-z]/.test(l)&&!set.has(l)?`<span class="x">${esc(ch)}</span>`:esc(ch)}).join('')).join(' ');
+  const okRoot=root.length>=5&&root.length<=14,okStart=okRoot&&parts[0]?.c===root,bad=parts.slice(1).filter(p=>p.c&&[...p.c].some(x=>!set.has(x))).length;
+  const okWords=parts.slice(1).filter(p=>p.c).length>=2,okCover=okRoot&&[...set].every(c=>used.has(c));
+  const okCat=$('cCat').value.trim().length>=3,okName=$('cName').value.trim().length>=1;
+  const checks=[[okRoot,'A root word of 5 to 14 letters'],[okStart,'The sentence starts with the root'],[okStart&&!bad&&okWords,"Every other word uses only the root's letters"],[okCover,`Every root letter is used (${okRoot?[...set].filter(c=>used.has(c)).length:0} of ${okRoot?set.size:'–'})`],[okCat,'A category clue'],[okName,'Your name']];
+  $('cCheck').innerHTML=checks.map(([o,t])=>`<li class="${o?'ok':''}">${t}</li>`).join('');
+  const all=checks.every(c=>c[0]);$('cSubmit').disabled=!all;$('cWhy').textContent=all?'Ready to send.':'';
+  return {root,txt,all};
+}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderSubs(){const L=store.get('rootmap-subs',[]);$('subsEmpty').hidden=L.length>0;
+  $('subs').innerHTML=L.slice().reverse().map(x=>`<li><q>${esc(x.sentence)}</q><small>${esc(x.cat)} · by ${esc(x.name)} · ${new Date(x.createdAt).toLocaleDateString()}</small><small>Status: <b>${esc(x.status)}</b></small></li>`).join('')}
+function renderFame(){$('fameEmpty').hidden=FAME.length>0;
+  $('fame').innerHTML=FAME.map((f,i)=>`<li><img src="taproot.jpg" alt="" width="48" height="48" style="border-radius:12px"><div><strong>${esc(f.name)}</strong><small>${esc(f.note||'')}</small></div></li>`).join('')}
+function openPage(id){for(const k of['create','hall'])$(k).hidden=k!==id;if(id==='create'){cCheck();renderSubs();$('cRoot').focus()}else renderFame()}
+$('createBtn').addEventListener('click',()=>openPage('create'));
+$('hallBtn').addEventListener('click',()=>openPage('hall'));
+$('hCreate').addEventListener('click',()=>openPage('create'));
+$('cClose').addEventListener('click',()=>{$('create').hidden=true});
+$('hClose').addEventListener('click',()=>{$('hall').hidden=true});
+for(const id of['cRoot','cSent','cCat','cName'])$(id).addEventListener('input',cCheck);
+$('cSuggest').addEventListener('click',()=>{const w=SUGGEST[Math.floor(Math.random()*SUGGEST.length)];$('cRoot').value=w;const t=$('cSent');if(!t.value.trim())t.value=w[0].toUpperCase()+w.slice(1)+' ';cCheck();t.focus()});
+$('cSubmit').addEventListener('click',()=>{const r=cCheck();if(!r.all)return;
+  const L=store.get('rootmap-subs',[]);L.push({id:Date.now().toString(36),root:r.root,sentence:r.txt,cat:$('cCat').value.trim(),name:$('cName').value.trim(),createdAt:new Date().toISOString(),status:'In review'});store.set('rootmap-subs',L);
+  store.set('rootmap-name',$('cName').value.trim());
+  $('cDone').hidden=false;$('cRoot').value='';$('cSent').value='';$('cCat').value='';cCheck();renderSubs();$('cDone').scrollIntoView({behavior:'smooth',block:'center'})});
+$('cAnother').addEventListener('click',()=>{$('cDone').hidden=true;$('cRoot').focus()});
+$('cName').value=store.get('rootmap-name','');
 $('wDate').textContent=`Rootmap #${day+1} · ${now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}`;
 $('wPlay').addEventListener('click',()=>{if(!store.get('rootmap-seen-guide',false))openGuide();else closeAll()});
 $('wHow').addEventListener('click',openGuide);
@@ -425,8 +551,8 @@ $('helpBtn').addEventListener('click',openGuide);
 $('shareBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(shareText());msg('Result copied')}catch(e){msg("Couldn't copy here",true)}});
 
 const h=window.claude?.hot;
-h?.snapshot?.(()=>S);
-const boot=d=>start(d&&d.i!=null?d:null);
+h?.snapshot?.(()=>({...S,_cf:{r:$('cRoot').value,s:$('cSent').value,c:$('cCat').value,n:$('cName').value}}));
+const boot=d=>{start(d&&d.i!=null?d:null);const f=d&&d._cf;if(f){$('cRoot').value=f.r||'';$('cSent').value=f.s||'';$('cCat').value=f.c||'';$('cName').value=f.n||$('cName').value}};
 h?.ready?h.ready(d=>{boot(d);if(d&&d.i!=null)closeAll()}):boot(h?.data??{});
 }
 </script>
