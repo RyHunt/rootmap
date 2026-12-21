@@ -1,0 +1,22 @@
+rules_version = '2';
+// Rootmap Firestore rules.
+// Players can send a submission and check the status of their own (by its id), but never list or change others.
+// Only you, in the Firebase console, can change a status or add someone to the Hall of Roots.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /submissions/{id} {
+      allow get: if true;
+      allow list, update, delete: if false;
+      allow create: if request.resource.data.keys().hasOnly(['root','sentence','cat','name','createdAt','status','platform'])
+        && request.resource.data.status == 'In review'
+        && request.resource.data.root is string && request.resource.data.root.size() >= 5 && request.resource.data.root.size() <= 14
+        && request.resource.data.sentence is string && request.resource.data.sentence.size() <= 300
+        && request.resource.data.cat is string && request.resource.data.cat.size() <= 40
+        && request.resource.data.name is string && request.resource.data.name.size() <= 30;
+    }
+    match /featured/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

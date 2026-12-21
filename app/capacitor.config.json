@@ -1,0 +1,23 @@
+{
+  "appId": "com.ryanhunt.rootmap",
+  "appName": "Rootmap",
+  "webDir": "www",
+  "backgroundColor": "#0d0d0d",
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#0d0d0d",
+    "scheme": "Rootmap"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "launchAutoHide": true,
+      "backgroundColor": "#0d0d0d",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "overlaysWebView": false
+    }
+  }
+}

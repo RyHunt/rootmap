@@ -1,0 +1,24 @@
+{
+  "name": "rootmap-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rootmap for iPhone. Copyright (c) 2026 Ryan Hunt. All rights reserved.",
+  "scripts": {
+    "sync-web": "node scripts/sync-web.mjs",
+    "assets": "npx capacitor-assets generate --ios --iconBackgroundColor '#0d0d0d' --splashBackgroundColor '#0d0d0d'",
+    "ios": "npm run sync-web && npx cap sync ios && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "latest",
+    "@capacitor/ios": "latest",
+    "@capacitor/haptics": "latest",
+    "@capacitor/share": "latest",
+    "@capacitor/filesystem": "latest",
+    "@capacitor/status-bar": "latest",
+    "@capacitor/splash-screen": "latest"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "latest",
+    "@capacitor/assets": "latest"
+  }
+}

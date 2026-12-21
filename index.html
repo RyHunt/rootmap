@@ -177,7 +177,7 @@ html:has(.ov:not([hidden])){overflow:hidden}
     <h3 style="margin:8px 0 0">Your submissions</h3>
     <p id="subsEmpty">Nothing yet. Your submitted rootmaps show up here with their status.</p>
     <ul id="subs"></ul>
-    <p style="font-size:13px">In this test version, submissions are saved on this device. The finished app will send them in for review.</p>
+    <p style="font-size:13px" id="subsNote">Submissions are reviewed by hand. Status updates appear here.</p>
   </div>
 </section>
 <section id="hall" class="ov page" hidden role="dialog" aria-modal="true" aria-labelledby="hTitle">
@@ -312,10 +312,12 @@ main{max-width:720px;margin:0 auto;padding-block:20px 8px;display:grid;gap:16px}
     <div id="stats"></div>
     <div id="bars"></div>
     <p>A new rootmap grows each day. Practice rounds don't count toward your stats.</p>
+    <p style="font-size:14px"><a href="support.html" style="color:var(--gold)">Support</a> · <a href="privacy.html" style="color:var(--gold)">Privacy</a></p>
     <small class="copy">© 2026 Ryan Hunt. Rootmap and all puzzles. All rights reserved.</small>
   </div>
 </section>
 
+<script src="config.js"></script>
 <script>
 /* Rootmap · Copyright (c) 2026 Ryan Hunt. All rights reserved. */
 {
@@ -323,6 +325,18 @@ const PUZ=[{"root": "ornament", "cat": "a holiday decoration", "s": "Ornament on
 const $=i=>document.getElementById(i);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const LIVES=5;
+// Native app bridge: haptics and share sheet when running inside the iPhone app
+const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+const plug=n=>NATIVE&&CAP.Plugins?CAP.Plugins[n]:null;
+function buzz(kind){try{const H=plug('Haptics');if(!H)return;if(kind==='hit')H.impact({style:'LIGHT'});else if(kind==='miss')H.notification({type:'WARNING'});else if(kind==='win')H.notification({type:'SUCCESS'});else if(kind==='lose')H.notification({type:'ERROR'})}catch(e){}}
+// Firebase (Firestore REST): set projectId and apiKey in config.js to turn on online submissions and the Hall of Roots
+const CFG=window.ROOTMAP_CONFIG||{},FB=!!(CFG.firebaseProjectId&&CFG.firebaseApiKey);
+const FBURL=FB?`https://firestore.googleapis.com/v1/projects/${CFG.firebaseProjectId}/databases/(default)/documents`:'';
+const fsVal=v=>({stringValue:String(v)});
+const fsGet=f=>{const o={};for(const k in (f||{}))o[k]=f[k].stringValue??f[k].integerValue??f[k].booleanValue??'';return o};
+async function fbCreate(col,data){const r=await fetch(`${FBURL}/${col}?key=${CFG.firebaseApiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,fsVal(v)]))})});if(!r.ok)throw new Error('send failed '+r.status);const j=await r.json();return j.name.split('/').pop()}
+async function fbGet(col,id){const r=await fetch(`${FBURL}/${col}/${id}?key=${CFG.firebaseApiKey}`);if(!r.ok)throw new Error('get failed');return fsGet((await r.json()).fields)}
+async function fbList(col){const r=await fetch(`${FBURL}/${col}?key=${CFG.firebaseApiKey}&pageSize=200`);if(!r.ok)throw new Error('list failed');return((await r.json()).documents||[]).map(d=>fsGet(d.fields))}
 const ORDER=(()=>{let a=1794;const rnd=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};const o=[...PUZ.keys()];for(let i=o.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[o[i],o[j]]=[o[j],o[i]]}return o})();
 const now=new Date(),day=Math.floor((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(2026,11,20))/864e5);
 const LEAF='<svg viewBox="0 0 26 26"><path d="M4 22C4 11 11 4 22 4c0 11-7 18-18 18Z" fill="var(--hit)" stroke="#9bd47c" stroke-width="1.5"/><path d="M5 21 17 9" stroke="var(--deep)" stroke-width="1.5" fill="none"/></svg>';
@@ -384,6 +398,7 @@ function pick(c){
   if(S.done||S.picks.includes(c))return;
   S.picks.push(c);last=c;S.log.push({t:Date.now()-S.t0,a:'pick',c,hit:P.set.has(c),hidden:[...P.set].filter(x=>!S.picks.includes(x)).length});
   const n=P.words.reduce((a,w)=>a+[...w.t].filter(x=>x===c).length,0);
+  buzz(P.set.has(c)?'hit':'miss');
   if(P.set.has(c)){msg(n===1?`One ${c.toUpperCase()}.`:`${n} ${c.toUpperCase()}s.`);if(hidden()===0)finish(true,'filled')}
   else{msg(`No ${c.toUpperCase()}. A leaf falls.`,true);if(misses()>=LIVES)finish(false)}
   save();render();
@@ -405,7 +420,7 @@ function submit(){
   save();render();
 }
 function finish(won,how){
-  stopClock();S.done=true;S.won=won;S.how=how||'';S.left=hidden();S.score=scoreOf().total;
+  buzz(won?'win':'lose');stopClock();S.done=true;S.won=won;S.how=how||'';S.left=hidden();S.score=scoreOf().total;
   {const pl=store.get('rootmap-played',[]);if(!pl.includes(P.root)){pl.push(P.root);store.set('rootmap-played',pl)}}
   if(S.daily){stats.played++;if(won){stats.won++;stats.streak++;stats.best=Math.max(stats.best,stats.streak);stats.dist[bucket()]++;stats.bestScore=Math.max(stats.bestScore||0,S.score)}else stats.streak=0;store.set('rootmap2-stats',stats)}
   endMsg();
@@ -456,8 +471,15 @@ async function showCard(blobP){const b=await blobP;if(cardURL)URL.revokeObjectUR
   const f=new File([b],'rootmap-result.png',{type:'image/png'});const can=!!(navigator.canShare&&navigator.canShare({files:[f]}));
   $('imgShare').hidden=!can;$('imgShare').onclick=async()=>{try{await navigator.share({files:[f],text:shareText()})}catch(e){}};
   $('imgModal').hidden=false;$('imgClose').focus()}
+async function nativeShare(blobP){
+  const b=await blobP,data=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.readAsDataURL(b)});
+  const FS=plug('Filesystem'),SH=plug('Share');
+  const f=await FS.writeFile({path:'rootmap-result.png',data,directory:'CACHE'});
+  await SH.share({title:'My Rootmap',text:shareText(),files:[f.uri]});
+}
 $('shareImgBtn').addEventListener('click',()=>{
   const blobP=drawCard().then(toBlob).catch(()=>drawCard(true).then(toBlob));
+  if(NATIVE&&plug('Share')&&plug('Filesystem')){nativeShare(blobP).catch(()=>showCard(blobP));return}
   let copied=false;
   try{if(window.ClipboardItem&&navigator.clipboard?.write){navigator.clipboard.write([new ClipboardItem({'image/png':blobP})]).then(()=>{copied=true;msg('Image copied. Paste it into a text or post.')}).catch(()=>showCard(blobP))}else showCard(blobP)}catch(e){showCard(blobP)}
 });
@@ -523,11 +545,18 @@ function cCheck(){
   return {root,txt,all};
 }
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function sendPending(){if(!FB)return;const L=store.get('rootmap-subs',[]);let ch=false;
+  for(const x of L){if(x.remoteId)continue;try{x.remoteId=await fbCreate('submissions',{root:x.root,sentence:x.sentence,cat:x.cat,name:x.name,createdAt:x.createdAt,status:'In review',platform:NATIVE?'ios':'web'});x.status='In review';ch=true}catch(e){x.status='Waiting to send';ch=true}}
+  if(ch){store.set('rootmap-subs',L);renderSubs()}}
+async function refreshSubs(){if(!FB)return;const L=store.get('rootmap-subs',[]);let ch=false;
+  for(const x of L){if(!x.remoteId)continue;try{const d=await fbGet('submissions',x.remoteId);if(d.status&&d.status!==x.status){x.status=d.status;ch=true}}catch(e){}}
+  if(ch){store.set('rootmap-subs',L);renderSubs()}}
 function renderSubs(){const L=store.get('rootmap-subs',[]);$('subsEmpty').hidden=L.length>0;
   $('subs').innerHTML=L.slice().reverse().map(x=>`<li><q>${esc(x.sentence)}</q><small>${esc(x.cat)} · by ${esc(x.name)} · ${new Date(x.createdAt).toLocaleDateString()}</small><small>Status: <b>${esc(x.status)}</b></small></li>`).join('')}
+async function loadFame(){if(!FB)return;try{const L=await fbList('featured');FAME.length=0;L.sort((a,b)=>(+a.order||0)-(+b.order||0)).forEach(f=>FAME.push(f));renderFame()}catch(e){}}
 function renderFame(){$('fameEmpty').hidden=FAME.length>0;
   $('fame').innerHTML=FAME.map((f,i)=>`<li><img src="taproot.jpg" alt="" width="48" height="48" style="border-radius:12px"><div><strong>${esc(f.name)}</strong><small>${esc(f.note||'')}</small></div></li>`).join('')}
-function openPage(id){for(const k of['create','hall'])$(k).hidden=k!==id;if(id==='create'){cCheck();renderSubs();$('cRoot').focus()}else renderFame()}
+function openPage(id){for(const k of['create','hall'])$(k).hidden=k!==id;if(id==='create'){cCheck();renderSubs();sendPending().then(refreshSubs);$('cRoot').focus()}else{renderFame();loadFame()}}
 $('createBtn').addEventListener('click',()=>openPage('create'));
 $('hallBtn').addEventListener('click',()=>openPage('hall'));
 $('hCreate').addEventListener('click',()=>openPage('create'));
@@ -536,11 +565,13 @@ $('hClose').addEventListener('click',()=>{$('hall').hidden=true});
 for(const id of['cRoot','cSent','cCat','cName'])$(id).addEventListener('input',cCheck);
 $('cSuggest').addEventListener('click',()=>{const w=SUGGEST[Math.floor(Math.random()*SUGGEST.length)];$('cRoot').value=w;const t=$('cSent');if(!t.value.trim())t.value=w[0].toUpperCase()+w.slice(1)+' ';cCheck();t.focus()});
 $('cSubmit').addEventListener('click',()=>{const r=cCheck();if(!r.all)return;
-  const L=store.get('rootmap-subs',[]);L.push({id:Date.now().toString(36),root:r.root,sentence:r.txt,cat:$('cCat').value.trim(),name:$('cName').value.trim(),createdAt:new Date().toISOString(),status:'In review'});store.set('rootmap-subs',L);
+  const L=store.get('rootmap-subs',[]);L.push({id:Date.now().toString(36),root:r.root,sentence:r.txt,cat:$('cCat').value.trim(),name:$('cName').value.trim(),createdAt:new Date().toISOString(),status:FB?'Sending':'In review'});store.set('rootmap-subs',L);
+  sendPending();
   store.set('rootmap-name',$('cName').value.trim());
   $('cDone').hidden=false;$('cRoot').value='';$('cSent').value='';$('cCat').value='';cCheck();renderSubs();$('cDone').scrollIntoView({behavior:'smooth',block:'center'})});
 $('cAnother').addEventListener('click',()=>{$('cDone').hidden=true;$('cRoot').focus()});
 $('cName').value=store.get('rootmap-name','');
+if(!FB)$('subsNote').textContent='In this test version, submissions are saved on this device only.';
 $('wDate').textContent=`Rootmap #${day+1} · ${now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}`;
 $('wPlay').addEventListener('click',()=>{if(!store.get('rootmap-seen-guide',false))openGuide();else closeAll()});
 $('wHow').addEventListener('click',openGuide);
