@@ -104,6 +104,14 @@ html:has(.ov:not([hidden])){overflow:hidden}
     <small class="copy">© 2026 Ryan Hunt. All rights reserved.</small>
   </div>
 </section>
+<section id="imgModal" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="imgTitle">
+  <div>
+    <h2 id="imgTitle" style="margin:0;font-size:24px">Your result</h2>
+    <img id="shareImg" alt="Your Rootmap result card">
+    <p id="imgHint">Press and hold the image (or right-click) to copy or save it.</p>
+    <div class="ovBtns"><button class="pill go" id="imgShare" hidden>Share</button><button class="pill" id="imgClose">Done</button></div>
+  </div>
+</section>
 <section id="guide" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="gTitle">
   <div>
     <div id="gHead"><h2 style="display:flex;align-items:center;gap:10px"><img src="taproot.jpg" alt="" width="48" height="48" style="border-radius:12px">How to play</h2><span id="gStep"></span></div>
@@ -114,7 +122,7 @@ html:has(.ov:not([hidden])){overflow:hidden}
       <div id="gBoard"></div>
       <div id="gNote"></div>
     </div>
-    <div id="gTiers" hidden><div><b>Root solved early</b><span>half or more of the root hidden</span></div><div><b>Solved, few hidden</b><span>solved with fewer hidden</span></div><div><b>Filled it all in</b><span>every tile picked</span></div></div>
+    <div id="gTiers" hidden><div><b>Win</b><span>1,000</span></div><div><b>Letters still hidden</b><span>up to +600</span></div><div><b>Speed</b><span>up to +400</span></div><div><b>Each miss</b><span>−80</span></div></div>
     <div id="gDots"></div>
     <div id="gNav"><button class="pill" id="gBack">Back</button><button class="pill go" id="gNext">Next</button></div>
   </div>
@@ -140,15 +148,28 @@ main{max-width:720px;margin:0 auto;padding-block:20px 8px;display:grid;gap:16px}
 #winArt{display:block;margin:0 auto;border-radius:22px;width:140px;height:140px}
 #winArt[hidden]{display:none}
 #msg.bad{color:var(--bad)}
+#right{display:flex;align-items:center;gap:12px}
+#clock{font-weight:800;font-variant-numeric:tabular-nums;color:var(--gold);min-width:46px;text-align:right}
+#scoreCard{max-width:460px;width:100%;margin:0 auto;padding:18px 20px;border-radius:18px;background:var(--deep);border:1px solid var(--edge);display:grid;gap:10px}
+#scoreCard[hidden]{display:none}
+#scoreCard .big{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#scoreCard .big b{font-family:'Archivo Black',Archivo,sans-serif;font-weight:400;font-size:44px;line-height:1;color:var(--bulb)}
+#scoreCard .big span{font-weight:800;color:var(--lime)}
+#scoreCard .row{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--soft);border-top:1px solid var(--edge);padding-top:8px}
+#scoreCard .row b{color:var(--ink);font-variant-numeric:tabular-nums}
+#scoreCard .row b.neg{color:var(--bad)}
+#imgModal img{width:min(100%,380px);height:auto;border-radius:16px;border:1px solid var(--edge)}
+#imgModal p{margin:0;color:var(--soft);font-size:15px}
 </style>
 <main class="band">
   <div id="top">
     <div id="cat"></div>
-    <div id="leaves" aria-label="Leaves left"></div>
+    <div id="right"><span id="clock" aria-label="Time">0:00</span><div id="leaves" aria-label="Leaves left"></div></div>
   </div>
   <div id="board" aria-live="polite"></div>
   <img id="winArt" src="taproot.jpg" alt="Taproot cheering your win" width="140" height="140" hidden>
   <div id="msg" role="status"></div>
+  <div id="scoreCard" hidden></div>
 </main>
 
 <style>
@@ -165,7 +186,8 @@ main{max-width:720px;margin:0 auto;padding-block:20px 8px;display:grid;gap:16px}
   <div id="solveRow">
     <button class="pill go" id="solveBtn">Solve the root</button>
     <button class="pill go" id="nextBtn" hidden>Next puzzle</button>
-    <button class="pill" id="shareBtn" hidden>Copy result</button>
+    <button class="pill go" id="shareImgBtn" hidden>Share image</button>
+    <button class="pill" id="shareBtn" hidden>Copy text</button>
     <button class="pill" id="logBtn" hidden>Copy attempt log</button>
   </div>
 </section>
@@ -218,7 +240,20 @@ const BUCKETS=['Root solved early','Solved, few hidden','Filled it all in'];
 
 let S,P,typing=false,cur='',last=null;
 let stats=store.get('rootmap2-stats',{played:0,won:0,streak:0,best:0,dist:[0,0,0]});
-const fresh=(i,daily)=>({v:7,i,daily,day,picks:[],wrongSolves:[],done:false,won:false,how:'',log:[],t0:Date.now()});
+const fresh=(i,daily)=>({v:7,i,daily,day,picks:[],wrongSolves:[],done:false,won:false,how:'',log:[],t0:Date.now(),el:0,run:null});
+const elapsed=()=>(S.el||0)+(S.run?Date.now()-S.run:0);
+const fmt=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+function startClock(){if(!S.done&&!S.run&&!S.started){S.started=true;S.run=Date.now()}}
+function stopClock(){if(S.run){S.el=(S.el||0)+Date.now()-S.run;S.run=null}}
+const RANKS=[[1800,'Taproot'],[1500,'Deep root'],[1200,'Sprout'],[1,'Seedling'],[0,'Lost my leaves']];
+function scoreOf(){
+  if(!S.won)return{total:0,base:0,hid:0,speed:0,miss:0,rank:RANKS[4][1]};
+  const left=S.left??hidden(),hid=Math.round(600*left/P.set.size),t=elapsed()/1000;
+  const speed=Math.round(400*Math.max(0,Math.min(1,(300-t)/270))),miss=80*misses();
+  const total=Math.max(1,1000+hid+speed-miss);
+  return{total,base:1000,hid,speed,miss,rank:RANKS.find(r=>total>=r[0])[1]};
+}
+const n0=n=>n.toLocaleString('en-US');
 function prep(i){const p=PUZ[i];return{...p,words:p.s.split(' ').map(w=>{const m=w.match(/^(.*?)([.,!?;:]*)$/);return{t:m[1].toLowerCase(),p:m[2]}}),set:new Set(p.root)}}
 const misses=()=>S.picks.filter(c=>!P.set.has(c)).length+S.wrongSolves.length;
 const hidden=()=>[...P.set].filter(c=>!S.picks.includes(c)).length;
@@ -226,6 +261,8 @@ const hidden=()=>[...P.set].filter(c=>!S.picks.includes(c)).length;
 function start(saved){
   const di=((day%PUZ.length)+PUZ.length)%PUZ.length;
   S=saved&&saved.v===7&&PUZ[saved.i]?saved:store.get('rootmap7-day-'+day,null)||fresh(di,true);
+  if(S.run&&!S.done)S.run=Date.now();
+  if(S.paused&&!S.done){S.paused=false;S.run=Date.now()}
   typing=false;cur='';render();
   if(S.done)endMsg();
 }
@@ -244,7 +281,10 @@ function render(){
   $('slots').innerHTML=Array.from({length:n},(_,k)=>`<span>${cur[k]||''}</span>`).join('');
   $('solveBtn').hidden=S.done;
   $('solveBtn').textContent=typing?'Cancel':'Solve the root';
-  $('winArt').hidden=!(S.done&&S.won);$('shareBtn').hidden=!S.done;$('nextBtn').hidden=!S.done;$('logBtn').hidden=!S.done;
+  $('clock').textContent=fmt(elapsed());
+  const sc=$('scoreCard');sc.hidden=!S.done;
+  if(S.done){const r=scoreOf();sc.innerHTML=`<div class="big"><b>${n0(r.total)}</b><span>${r.rank}</span></div>`+(S.won?[['Win',n0(r.base),''],['Letters still hidden: '+(S.left??0)+' of '+P.set.size,'+'+n0(r.hid),''],['Time: '+fmt(elapsed()),'+'+n0(r.speed),''],['Misses: '+misses(),r.miss?'−'+n0(r.miss):'0',r.miss?'neg':'']].map(([l,v,c])=>`<div class="row"><span>${l}</span><b class="${c}">${v}</b></div>`).join(''):`<div class="row"><span>Time: ${fmt(elapsed())}</span><b>0</b></div>`)}
+  $('winArt').hidden=!(S.done&&S.won);$('shareBtn').hidden=!S.done;$('shareImgBtn').hidden=!S.done;$('nextBtn').hidden=!S.done;$('logBtn').hidden=!S.done;
   renderStats();
   last=null;
 }
@@ -260,6 +300,7 @@ function pick(c){
 }
 function press(k){
   if(S.done)return;
+  startClock();
   if(!typing){if(/^[a-z]$/.test(k))pick(k);return}
   if(k==='back')cur=cur.slice(0,-1);
   else if(k==='enter'){submit();return}
@@ -274,9 +315,9 @@ function submit(){
   save();render();
 }
 function finish(won,how){
-  S.done=true;S.won=won;S.how=how||'';S.left=hidden();
+  stopClock();S.done=true;S.won=won;S.how=how||'';S.left=hidden();S.score=scoreOf().total;
   {const pl=store.get('rootmap-played',[]);if(!pl.includes(P.root)){pl.push(P.root);store.set('rootmap-played',pl)}}
-  if(S.daily){stats.played++;if(won){stats.won++;stats.streak++;stats.best=Math.max(stats.best,stats.streak);stats.dist[bucket()]++}else stats.streak=0;store.set('rootmap2-stats',stats)}
+  if(S.daily){stats.played++;if(won){stats.won++;stats.streak++;stats.best=Math.max(stats.best,stats.streak);stats.dist[bucket()]++;stats.bestScore=Math.max(stats.bestScore||0,S.score)}else stats.streak=0;store.set('rootmap2-stats',stats)}
   endMsg();
 }
 function bucket(){if(S.how==='filled')return 2;return S.left>=P.set.size/2?0:1}
@@ -288,16 +329,51 @@ function endMsg(){
 }
 function renderStats(){
   const pct=stats.played?Math.round(stats.won/stats.played*100):0;
-  $('stats').innerHTML=[[stats.played,'Played'],[pct+'%','Won'],[stats.streak,'Streak'],[stats.best,'Best']].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('');
+  $('stats').innerHTML=[[stats.played,'Played'],[pct+'%','Won'],[stats.streak,'Streak'],[n0(stats.bestScore||0),'Best score']].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('');
   const mx=Math.max(1,...stats.dist),cb=S&&S.daily&&S.won?bucket():-1;
   $('bars').innerHTML=stats.dist.map((n,i)=>`<div class="bar"><span>${BUCKETS[i]}</span><i class="${i===cb?'now':''}" style="width:${Math.max(8,n/mx*100)}%">${n}</i></div>`).join('');
 }
 function shareText(){
   const seq=S.picks.map(c=>P.set.has(c)?'🟩':'🟥').join('')+'⬛'.repeat(S.wrongSolves.length)+(S.won&&S.how==='solved'?'🌸':'');
-  const line=!S.won?'Lost my leaves':S.how==='solved'?`Rooted with ${S.left}/${P.set.size} letters hidden`:'Filled it all in';
-  return `Rootmap ${S.daily?'#'+(S.day+1):'practice'} · ${P.cat}\n${seq}\n${line}`;
+  const r=scoreOf(),line=!S.won?'Lost my leaves':S.how==='solved'?`Rooted with ${S.left}/${P.set.size} letters hidden`:'Filled it all in';
+  return `Rootmap ${S.daily?'#'+(S.day+1):'practice'} · ${P.cat}\n${seq}\n${line}\nScore ${n0(r.total)} (${r.rank}) · ${fmt(elapsed())}\nryhunt.github.io/rootmap`;
 }
 
+// Share image: a 1080x1350 result card drawn on a canvas
+const IMG={};for(const k of['logo','taproot']){const im=new Image();IMG[k]=im;fetch(k+'.jpg').then(r=>r.ok?r.blob():Promise.reject()).then(b=>{im.src=URL.createObjectURL(b)}).catch(()=>{})}
+function rr(x,c,X,Y,W,H,R){x.beginPath();x.roundRect(X,Y,W,H,R);x.fillStyle=c;x.fill()}
+async function drawCard(noImg){
+  try{await Promise.all([document.fonts.load('400 120px "Archivo Black"'),document.fonts.load('600 40px Archivo')])}catch(e){}
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  x.fillStyle='#1e150f';x.fillRect(0,0,W,H);
+  if(!noImg&&IMG.logo.complete&&IMG.logo.naturalWidth)x.drawImage(IMG.logo,0,0,W,W*675/1200);else{x.fillStyle='#0d0d0d';x.fillRect(0,0,W,600)}
+  const r=scoreOf();let y=680;x.textAlign='center';
+  x.fillStyle='#d9b382';x.font='600 40px Archivo, sans-serif';x.fillText(`${S.daily?'Rootmap #'+(S.day+1):'Practice'} · ${P.cat}`,W/2,y);
+  const marks=S.picks.map(c=>P.set.has(c)?'hit':'miss').concat(S.wrongSolves.map(()=>'bad'));if(S.won&&S.how==='solved')marks.push('root');
+  const sz=Math.min(70,Math.floor(900/Math.max(1,marks.length))-12),gap=Math.round(sz*.2),rowW=marks.length*sz+(marks.length-1)*gap;let mx=(W-rowW)/2;y=730;
+  for(const m of marks){if(m==='root'){x.save();x.beginPath();x.arc(mx+sz/2,y+sz/2,sz/2,0,7);x.clip();if(!noImg&&IMG.taproot.complete&&IMG.taproot.naturalWidth)x.drawImage(IMG.taproot,mx-sz*.15,y-sz*.1,sz*1.3,sz*1.3);x.restore()}
+    else{rr(x,m==='hit'?'#6db54b':m==='bad'?'#9b4f96':'#3a2a1e',mx,y,sz,sz,sz*.2);if(m==='miss'){x.strokeStyle='#6b5640';x.lineWidth=3;x.stroke()}}mx+=sz+gap}
+  y=730+sz+150;x.fillStyle='#f3ead8';x.font='400 150px "Archivo Black", Archivo, sans-serif';x.fillText(n0(r.total),W/2,y);
+  x.fillStyle='#6db54b';x.font='600 44px Archivo, sans-serif';x.fillText(S.won?r.rank:'Lost my leaves',W/2,y+88);
+  const cols=[['Time',fmt(elapsed())],['Hidden',S.won?`${S.left}/${P.set.size}`:'—'],['Misses',String(misses())]];y=y+170;
+  cols.forEach(([l,v],i)=>{const cx=W/2+(i-1)*300;x.fillStyle='#c9bba3';x.font='600 30px Archivo, sans-serif';x.fillText(l,cx,y);x.fillStyle='#f3ead8';x.font='400 58px "Archivo Black", Archivo, sans-serif';x.fillText(v,cx,y+66)});
+  x.fillStyle='#8a7a64';x.font='600 30px Archivo, sans-serif';x.fillText('ryhunt.github.io/rootmap',W/2,H-48);
+  return cv;
+}
+const toBlob=cv=>new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('no image')),'image/png'));
+let cardURL=null;
+async function showCard(blobP){const b=await blobP;if(cardURL)URL.revokeObjectURL(cardURL);cardURL=URL.createObjectURL(b);$('shareImg').src=cardURL;
+  const f=new File([b],'rootmap-result.png',{type:'image/png'});const can=!!(navigator.canShare&&navigator.canShare({files:[f]}));
+  $('imgShare').hidden=!can;$('imgShare').onclick=async()=>{try{await navigator.share({files:[f],text:shareText()})}catch(e){}};
+  $('imgModal').hidden=false;$('imgClose').focus()}
+$('shareImgBtn').addEventListener('click',()=>{
+  const blobP=drawCard().then(toBlob).catch(()=>drawCard(true).then(toBlob));
+  let copied=false;
+  try{if(window.ClipboardItem&&navigator.clipboard?.write){navigator.clipboard.write([new ClipboardItem({'image/png':blobP})]).then(()=>{copied=true;msg('Image copied. Paste it into a text or post.')}).catch(()=>showCard(blobP))}else showCard(blobP)}catch(e){showCard(blobP)}
+});
+$('imgClose').addEventListener('click',()=>{$('imgModal').hidden=true});
+document.addEventListener('visibilitychange',()=>{if(!S)return;if(document.hidden){if(S.run){stopClock();S.paused=true;save()}}else if(S.paused&&!S.done){S.paused=false;S.run=Date.now()}});
+setInterval(()=>{if(S&&S.run)$('clock').textContent=fmt(elapsed())},500);
 $('kb').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)press(b.dataset.k)});
 addEventListener('keydown',e=>{if(overlay()||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key==='Escape'&&typing){typing=false;cur='';render();return}
@@ -319,7 +395,7 @@ const STEPS=[
  {t:'Pick letters',b:'Pick a letter and it fills in <b>everywhere</b> it appears. Here, L shows up in four of the five words.',show:'l',note:'7 Ls.'},
  {t:'Every word grows from the root',b:"Every other word is spelled <b>only with the root's letters</b>. A letter that isn't in the root isn't anywhere, and guessing it costs one of your <b>five leaves</b>.",show:'l',miss:1,note:'No E. A leaf falls.',bad:1},
  {t:'Solve the root',b:'Think you know it? Press <b>Solve the root</b> and type it. After L, O and T, the root reads <b>_ _ _ L L _ O _ T</b>. With "a plant," that\'s enough to try QUILLWORT.',show:'lot',miss:1,note:''},
- {t:'Solve early, score big',b:'Solving early leaves letters hidden, and that\'s your score. Here, 5 of 8 root letters were still hidden: top tier. A wrong solve costs a leaf.',show:'*',miss:1,note:'Rooted with 5 of 8 letters hidden!',tiers:1}
+ {t:'Solve early, solve fast',b:'Your score is out of 2,000: <b>1,000</b> for a win, up to <b>600</b> for letters still hidden, and up to <b>400</b> for speed. The clock starts on your first pick. Each miss costs 80.',show:'*',miss:1,note:'Rooted with 5 of 8 letters hidden!',tiers:1}
 ];
 let gi=0;
 function drawGuide(){
@@ -336,7 +412,7 @@ function drawGuide(){
 }
 function openGuide(){gi=0;$('welcome').hidden=true;$('guide').hidden=false;drawGuide();$('gNext').focus()}
 function closeAll(){$('welcome').hidden=true;$('guide').hidden=true;store.set('rootmap-seen-guide',true)}
-const overlay=()=>!$('welcome').hidden||!$('guide').hidden;
+const overlay=()=>!$('welcome').hidden||!$('guide').hidden||!$('imgModal').hidden;
 $('wDate').textContent=`Rootmap #${day+1} · ${now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}`;
 $('wPlay').addEventListener('click',()=>{if(!store.get('rootmap-seen-guide',false))openGuide();else closeAll()});
 $('wHow').addEventListener('click',openGuide);
