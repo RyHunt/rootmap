@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<!--
+  Rootmap
+  Copyright (c) 2026 Ryan Hunt. All rights reserved.
+  This code, its puzzles and its design may not be copied, modified or
+  distributed without the written permission of the copyright holder.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rootmap</title>
+<meta name="claude:search" content="Rootmap is a daily letter-guessing sentence puzzle, like Wheel of Fortune or hangman. It opens on a welcome screen and a step-by-step how-to-play guide; then a hidden sentence sits under a category, every word spelled only with the letters of its first word, the root. Pick letters, avoid five misses, and solve the root early to win with letters still hidden. Forest-green board with lime tiles and a shareable result.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f2e24;--deep:#0a2019;--ink:#eef6ea;--soft:#a9c3b2;--tile:#1a4436;--edge:#2f6450;--hit:#3fa34d;--lime:#c6f26b;--miss:#26392f;--bad:#ff7a6b;--gold:#e2b33c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sora,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.band{padding-inline:max(16px,5vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;border-bottom:1px solid var(--edge)}
+header h1{margin:0;font-size:clamp(26px,5vw,34px);line-height:1.05;font-weight:800}
+header nav{display:flex;gap:8px;flex-wrap:wrap}
+.pill{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--edge);background:var(--tile);font-size:14px;font-weight:600}
+.pill:hover:not(:disabled){border-color:var(--lime)}
+.pill:disabled{opacity:.45;cursor:default}
+.pill.go{background:var(--lime);color:var(--deep);border-color:var(--lime);font-weight:800}
+</style>
+<header class="band">
+  <h1>Rootmap</h1>
+  <nav>
+    <button class="pill" id="helpBtn">How to play</button>
+    <button class="pill" id="newBtn">Practice</button>
+  </nav>
+</header>
+
+<style>
+.ov{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;display:grid;place-items:center;padding:24px max(16px,5vw)}
+.ov[hidden]{display:none}
+html:has(.ov:not([hidden])){overflow:hidden}
+.ov>div{width:100%;max-width:560px;display:grid;gap:18px;justify-items:center;text-align:center}
+#welcome h2{margin:0;font-size:clamp(40px,10vw,56px);line-height:1.05;font-weight:800}
+#welcome p{margin:0;color:var(--soft);font-size:17px;max-width:30em}
+#wTiles{display:flex;gap:5px;justify-content:center}
+#wTiles span{width:clamp(34px,10vw,48px);height:clamp(42px,12vw,58px);display:grid;place-items:center;border-radius:6px 6px 16px 16px;font-weight:800;font-size:clamp(20px,6vw,28px);background:var(--tile);box-shadow:inset 0 0 0 2px var(--lime)}
+#wTiles span.on{background:var(--lime);color:var(--deep);box-shadow:0 3px 0 #8db33f}
+#wRoots{width:min(100%,360px);height:40px;margin-top:-14px}
+#wDate{font-size:14px;color:var(--soft)}
+.copy{font-size:13px;color:var(--soft);opacity:.8}
+.ovBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.ovBtns .pill{min-width:150px;font-size:16px}
+#guide>div{text-align:left;justify-items:stretch}
+#gHead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#gHead h2{margin:0;font-size:24px;line-height:1.1}
+#gStep{font-size:13px;color:var(--soft)}
+#gTitle{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1}
+#gBody{margin:0;font-size:16px;color:var(--soft)}
+#gBody b{color:var(--ink)}
+#gDemo{display:grid;gap:10px;padding:16px;border-radius:16px;background:var(--deep);border:1px solid var(--edge)}
+#gDemo .meta{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft);gap:8px;flex-wrap:wrap}
+#gDemo .meta b{color:var(--gold)}
+#gDemo .lv{display:flex;gap:3px}#gDemo .lv svg{width:20px;height:20px}
+#gDemo .lv .gone path{fill:var(--miss);stroke:var(--edge)}
+#gBoard{display:flex;flex-wrap:wrap;justify-content:center;gap:10px clamp(14px,4vw,22px);padding-block:8px}
+#gBoard .w span{width:clamp(18px,4.6vw,24px);height:clamp(24px,6vw,32px);font-size:clamp(13px,3.6vw,16px)}
+#gNote{font-size:14px;text-align:center;font-weight:600;color:var(--lime);min-height:21px}
+#gNote.bad{color:var(--bad)}
+#gTiers{display:grid;gap:6px}
+#gTiers div{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;background:var(--tile);font-size:15px}
+#gTiers div:first-child{background:var(--hit)}
+#gTiers span{color:var(--soft)}#gTiers div:first-child span{color:var(--ink)}
+#gDots{display:flex;gap:6px;justify-content:center}
+#gDots i{width:8px;height:8px;border-radius:4px;background:var(--edge)}
+#gDots i.on{background:var(--lime);width:22px}
+#gNav{display:flex;justify-content:space-between;gap:10px}
+</style>
+<section id="welcome" class="ov" aria-labelledby="wTitle">
+  <div>
+    <div id="wTiles" aria-hidden="true"><span>R</span><span class="on">O</span><span>O</span><span class="on">T</span><span>M</span><span class="on">A</span><span>P</span></div>
+    <svg id="wRoots" viewBox="0 0 360 40" aria-hidden="true"><path d="M180 0C180 18 120 16 70 38M180 0C180 20 240 16 292 38M180 0C176 16 158 26 146 40M180 0C184 16 202 26 214 40" fill="none" stroke="#5d8a73" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <h2 id="wTitle">Rootmap</h2>
+    <p>A daily sentence puzzle. Every word in the sentence grows from the letters of one hidden root.</p>
+    <div class="ovBtns">
+      <button class="pill go" id="wPlay">Play</button>
+      <button class="pill" id="wHow">How to play</button>
+    </div>
+    <div id="wDate"></div>
+    <small class="copy">© 2026 Ryan Hunt. All rights reserved.</small>
+  </div>
+</section>
+<section id="guide" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div>
+    <div id="gHead"><h2>How to play</h2><span id="gStep"></span></div>
+    <h3 id="gTitle"></h3>
+    <p id="gBody"></p>
+    <div id="gDemo">
+      <div class="meta"><span>Example · Root is <b>a plant</b></span><span class="lv" id="gLeaves"></span></div>
+      <div id="gBoard"></div>
+      <div id="gNote"></div>
+    </div>
+    <div id="gTiers" hidden><div><b>Root solved early</b><span>half or more of the root hidden</span></div><div><b>Solved, few hidden</b><span>solved with fewer hidden</span></div><div><b>Filled it all in</b><span>every tile picked</span></div></div>
+    <div id="gDots"></div>
+    <div id="gNav"><button class="pill" id="gBack">Back</button><button class="pill go" id="gNext">Next</button></div>
+  </div>
+</section>
+
+<style>
+main{max-width:720px;margin:0 auto;padding-block:20px 8px;display:grid;gap:16px}
+#top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#cat{font-size:15px;color:var(--soft)}
+#cat b{color:var(--gold);font-weight:800}
+#leaves{display:flex;gap:4px}
+#leaves svg{width:26px;height:26px}
+#leaves .gone path{fill:var(--miss);stroke:var(--edge)}
+#board{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:16px clamp(22px,5vw,34px);padding:24px 14px;border-radius:18px;background:var(--deep);border:1px solid var(--edge);min-height:150px}
+.w{display:flex;gap:3px;align-items:flex-end}
+.w span{width:clamp(22px,5.6vw,32px);height:clamp(30px,7.4vw,40px);display:grid;place-items:center;background:var(--tile);border-radius:6px;font-weight:800;font-size:clamp(16px,4.2vw,21px);text-transform:uppercase;transition:background .3s,transform .3s}
+.w span.on{background:#e9f3e4;color:var(--deep)}
+.w span.pop{transform:scale(1.12)}
+.w.root span{box-shadow:inset 0 0 0 2px var(--lime)}
+.w.root span.on{background:var(--lime)}
+.w i{font-style:normal;font-weight:800;font-size:22px;color:var(--soft);margin-left:-1px}
+#msg{min-height:26px;text-align:center;font-weight:600;color:var(--lime)}
+#msg.bad{color:var(--bad)}
+</style>
+<main class="band">
+  <div id="top">
+    <div id="cat"></div>
+    <div id="leaves" aria-label="Leaves left"></div>
+  </div>
+  <div id="board" aria-live="polite"></div>
+  <div id="msg" role="status"></div>
+</main>
+
+<style>
+#solve{max-width:720px;margin:0 auto;display:grid;gap:10px;justify-items:center}
+#slots{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+#slots[hidden]{display:none}
+#slots span{width:clamp(26px,7vw,38px);aspect-ratio:1;display:grid;place-items:center;border:2px solid var(--lime);border-radius:8px;font-weight:800;font-size:clamp(16px,4.4vw,21px);text-transform:uppercase}
+#slots.shake{animation:sh .4s}
+@keyframes sh{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+#solveRow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+</style>
+<section id="solve" class="band">
+  <div id="slots" hidden></div>
+  <div id="solveRow">
+    <button class="pill go" id="solveBtn">Solve the root</button>
+    <button class="pill" id="shareBtn" hidden>Copy result</button>
+    <button class="pill" id="logBtn" hidden>Copy attempt log</button>
+  </div>
+</section>
+
+<style>
+#kb{max-width:600px;margin:0 auto;padding-block:16px 28px;display:grid;gap:6px}
+#kb div{display:flex;justify-content:center;gap:5px}
+.k{flex:1 1 0;max-width:46px;min-height:54px;padding:0;border:0;border-radius:8px;background:var(--tile);font-weight:800;font-size:17px;text-transform:uppercase;box-shadow:0 2px 0 var(--deep)}
+.k.wide{max-width:76px;flex:1.6 1 0;font-size:13px;background:var(--edge)}
+#k-back{margin-right:12px}#k-enter{margin-left:12px}
+.k.yes{background:var(--hit)}
+.k.no{background:var(--miss);color:#5f7a6b}
+.k:disabled{cursor:default}
+</style>
+<div id="kb" class="band" aria-label="Keyboard"></div>
+
+<style>
+#end{background:var(--deep);border-top:1px solid var(--edge)}
+#end>div{max-width:640px;margin:0 auto;padding-block:24px 36px;display:grid;gap:16px}
+#end h2{margin:0;font-size:22px;line-height:1.1}
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
+#stats b{display:block;font-size:30px;line-height:1.1;color:var(--lime)}
+#stats span{font-size:13px;color:var(--soft)}
+#bars{display:grid;gap:4px}
+.bar{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;align-items:center;font-size:13px;color:var(--soft)}
+.bar i{display:block;background:var(--edge);color:var(--ink);font-style:normal;text-align:right;padding:1px 8px;border-radius:4px;min-width:26px}
+.bar i.now{background:var(--hit)}
+#end p{margin:0;color:var(--soft);font-size:14px}
+</style>
+<section id="end" class="band">
+  <div>
+    <h2>Your garden</h2>
+    <div id="stats"></div>
+    <div id="bars"></div>
+    <p>A new rootmap grows each day. Practice rounds don't count toward your stats.</p>
+    <small class="copy">© 2026 Ryan Hunt. Rootmap and all puzzles. All rights reserved.</small>
+  </div>
+</section>
+
+<script>
+/* Rootmap · Copyright (c) 2026 Ryan Hunt. All rights reserved. */
+{
+const PUZ=[{"root": "ornament", "cat": "a holiday decoration", "s": "Ornament on a tree meant more to a man."}, {"root": "nutcracker", "cat": "a holiday figure", "s": "Nutcracker can crack a nut at tea."}, {"root": "fireworks", "cat": "a celebration", "s": "Fireworks fire off, so I woke."}, {"root": "candlelight", "cat": "a source of light", "s": "Candlelight lit the dining hall, gentle and nice."}, {"root": "snowman", "cat": "a winter figure", "s": "Snowman wows a man, so a woman swoons."}, {"root": "heartwood", "cat": "part of a tree", "s": "Heartwood thwarted the dead otter."}, {"root": "sunflower", "cat": "a flower", "s": "Sunflower runs low on flour, so we wolf sour rolls."}, {"root": "grapevine", "cat": "a plant", "s": "Grapevine gave a vain pig green paper."}, {"root": "dandelion", "cat": "a flower", "s": "Dandelion landed on an old lion."}, {"root": "honeysuckle", "cat": "a flower", "s": "Honeysuckle looks lonely on cushy couches."}, {"root": "snowflake", "cat": "winter weather", "s": "Snowflake fell on a sleek swan."}, {"root": "butterfly", "cat": "an insect", "s": "Butterfly felt utterly blue."}, {"root": "dragonfly", "cat": "an insect", "s": "Dragonfly gladly ran along a dry road for a frog."}, {"root": "caterpillar", "cat": "an insect", "s": "Caterpillar crept, ate a little apple pie."}, {"root": "hummingbird", "cat": "a bird", "s": "Hummingbird, numb, hid during dim drumming."}, {"root": "lighthouse", "cat": "a building", "s": "Lighthouse lights guest tugs to the isle."}, {"root": "watermelon", "cat": "a fruit", "s": "Watermelon now ate a warm lemon tart."}, {"root": "raspberry", "cat": "a fruit", "s": "Raspberry sprays a bee."}, {"root": "chocolate", "cat": "a treat", "s": "Chocolate ate a hot latte at the cool chalet."}, {"root": "avalanche", "cat": "a natural hazard", "s": "Avalanche can leave each lane clean."}, {"root": "thunderstorm", "cat": "weather", "s": "Thunderstorm sends thunder to modest homes."}, {"root": "strawberry", "cat": "a fruit", "s": "Strawberry wears a stray straw beret."}, {"root": "moonlight", "cat": "something in the night sky", "s": "Moonlight might glint on tin tonight."}, {"root": "woodpecker", "cat": "a bird", "s": "Woodpecker pecked cork, poked deep wood."}, {"root": "scarecrow", "cat": "something on a farm", "s": "Scarecrow scares crows across acres."}, {"root": "gingerbread", "cat": "a holiday treat", "s": "Gingerbread grinned and began a binge."}, {"root": "mistletoe", "cat": "a holiday plant", "s": "Mistletoe tells most to smile."}, {"root": "starfish", "cat": "a sea creature", "s": "Starfish sits first at a fish raft."}, {"root": "jellyfish", "cat": "a sea creature", "s": "Jellyfish sells fishy jelly."}, {"root": "lemonade", "cat": "a drink", "s": "Lemonade made a lone old man moan."}, {"root": "pancakes", "cat": "a breakfast food", "s": "Pancakes can pass a pecan snack."}, {"root": "meatballs", "cat": "a dinner food", "s": "Meatballs taste best as a meal."}, {"root": "spaghetti", "cat": "a pasta", "s": "Spaghetti sits as a heap; this pig eats it."}, {"root": "tornado", "cat": "weather", "s": "Tornado ran onto a road."}, {"root": "rainbow", "cat": "something in the sky", "s": "Rainbow won a robin."}, {"root": "elephant", "cat": "an animal", "s": "Elephant ate a plant, then a pale eel."}, {"root": "crocodile", "cat": "a reptile", "s": "Crocodile rode old ice."}, {"root": "toothpaste", "cat": "a bathroom item", "s": "Toothpaste tastes hot at the spa."}, {"root": "telescope", "cat": "a science tool", "s": "Telescope sees cool spots."}, {"root": "dinosaur", "cat": "a prehistoric animal", "s": "Dinosaur roars and runs around a radio."}, {"root": "basketball", "cat": "a sport", "s": "Basketball beats sleek baseball at last."}, {"root": "astronaut", "cat": "a job", "s": "Astronaut runs to a star."}, {"root": "keyboard", "cat": "a computer part", "s": "Keyboard broke, a dark day."}, {"root": "skeleton", "cat": "something spooky", "s": "Skeleton knelt; lost one stone."}, {"root": "mermaid", "cat": "a sea legend", "s": "Mermaid admired a dream."}, {"root": "headphones", "cat": "a gadget", "s": "Headphones hand a sad dad hope."}];
+const $=i=>document.getElementById(i);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const LIVES=5;
+const now=new Date(),day=Math.floor((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(2026,11,20))/864e5);
+const LEAF='<svg viewBox="0 0 26 26"><path d="M4 22C4 11 11 4 22 4c0 11-7 18-18 18Z" fill="var(--hit)" stroke="#7fd38a" stroke-width="1.5"/><path d="M5 21 17 9" stroke="var(--deep)" stroke-width="1.5" fill="none"/></svg>';
+const BUCKETS=['Root solved early','Solved, few hidden','Filled it all in'];
+
+let S,P,typing=false,cur='',last=null;
+let stats=store.get('rootmap2-stats',{played:0,won:0,streak:0,best:0,dist:[0,0,0]});
+const fresh=(i,daily)=>({v:7,i,daily,day,picks:[],wrongSolves:[],done:false,won:false,how:'',log:[],t0:Date.now()});
+function prep(i){const p=PUZ[i];return{...p,words:p.s.split(' ').map(w=>{const m=w.match(/^(.*?)([.,!?;:]*)$/);return{t:m[1].toLowerCase(),p:m[2]}}),set:new Set(p.root)}}
+const misses=()=>S.picks.filter(c=>!P.set.has(c)).length+S.wrongSolves.length;
+const hidden=()=>[...P.set].filter(c=>!S.picks.includes(c)).length;
+
+function start(saved){
+  const di=((day%PUZ.length)+PUZ.length)%PUZ.length;
+  S=saved&&saved.v===7&&PUZ[saved.i]?saved:store.get('rootmap7-day-'+day,null)||fresh(di,true);
+  typing=false;cur='';render();
+  if(S.done)endMsg();
+}
+function save(){if(S.daily)store.set('rootmap7-day-'+S.day,S)}
+
+function render(){
+  P=prep(S.i);
+  $('cat').innerHTML=`${S.daily?'Rootmap #'+(S.day+1):'Practice'} · Root is <b>${P.cat}</b>`;
+  const m=misses();
+  $('leaves').innerHTML=Array.from({length:LIVES},(_,k)=>`<span class="${k<LIVES-m?'':'gone'}">${LEAF}</span>`).join('');
+  $('board').innerHTML=P.words.map((w,j)=>`<div class="w${j===0?' root':''}">${[...w.t].map(c=>{const on=S.done||S.picks.includes(c);return `<span class="${on?'on':''}${on&&c===last?' pop':''}">${on?c:''}</span>`}).join('')}${w.p?`<i>${w.p}</i>`:''}</div>`).join('');
+  const rows=['qwertyuiop','asdfghjkl','zxcvbnm'];
+  $('kb').innerHTML=rows.map((r,ri)=>`<div>${ri===2&&typing?'<button class="k wide" data-k="back" id="k-back" aria-label="Delete">Del</button>':''}${[...r].map(c=>{const used=S.picks.includes(c);const cls=used?(P.set.has(c)?' yes':' no'):'';return `<button class="k${typing?'':cls}" data-k="${c}" id="k-${c}"${(!typing&&used)||S.done?' disabled':''}>${c}</button>`}).join('')}${ri===2&&typing?'<button class="k wide" data-k="enter" id="k-enter">Enter</button>':''}</div>`).join('');
+  const n=P.root.length;
+  $('slots').hidden=!typing;
+  $('slots').innerHTML=Array.from({length:n},(_,k)=>`<span>${cur[k]||''}</span>`).join('');
+  $('solveBtn').hidden=S.done;
+  $('solveBtn').textContent=typing?'Cancel':'Solve the root';
+  $('shareBtn').hidden=!S.done;$('logBtn').hidden=!S.done;
+  renderStats();
+  last=null;
+}
+let mt;function msg(t,bad){const el=$('msg');el.textContent=t;el.className=bad?'bad':'';clearTimeout(mt);if(bad)mt=setTimeout(()=>{if(!S.done){el.textContent='';el.className=''}},2600)}
+
+function pick(c){
+  if(S.done||S.picks.includes(c))return;
+  S.picks.push(c);last=c;S.log.push({t:Date.now()-S.t0,a:'pick',c,hit:P.set.has(c),hidden:[...P.set].filter(x=>!S.picks.includes(x)).length});
+  const n=P.words.reduce((a,w)=>a+[...w.t].filter(x=>x===c).length,0);
+  if(P.set.has(c)){msg(n===1?`One ${c.toUpperCase()}.`:`${n} ${c.toUpperCase()}s.`);if(hidden()===0)finish(true,'filled')}
+  else{msg(`No ${c.toUpperCase()}. A leaf falls.`,true);if(misses()>=LIVES)finish(false)}
+  save();render();
+}
+function press(k){
+  if(S.done)return;
+  if(!typing){if(/^[a-z]$/.test(k))pick(k);return}
+  if(k==='back')cur=cur.slice(0,-1);
+  else if(k==='enter'){submit();return}
+  else if(/^[a-z]$/.test(k)&&cur.length<P.root.length)cur+=k;
+  render();
+}
+function submit(){
+  if(cur.length<P.root.length){msg(`The root has ${P.root.length} letters`,true);const s=$('slots');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake');return}
+  const g=cur;cur='';typing=false;S.log.push({t:Date.now()-S.t0,a:'solve',c:g,hit:g===P.root});
+  if(g===P.root)finish(true,'solved');
+  else{S.wrongSolves.push(g);msg(`Not ${g.toUpperCase()}. A leaf falls.`,true);if(misses()>=LIVES)finish(false)}
+  save();render();
+}
+function finish(won,how){
+  S.done=true;S.won=won;S.how=how||'';S.left=hidden();
+  if(S.daily){stats.played++;if(won){stats.won++;stats.streak++;stats.best=Math.max(stats.best,stats.streak);stats.dist[bucket()]++}else stats.streak=0;store.set('rootmap2-stats',stats)}
+  endMsg();
+}
+function bucket(){if(S.how==='filled')return 2;return S.left>=P.set.size/2?0:1}
+function endMsg(){
+  if(!S.won)msg(`Out of leaves. The root was ${P.root.toUpperCase()}.`);
+  else if(S.how==='filled')msg('Filled it all in. Solve the root sooner for a better score.');
+  else msg(`Rooted with ${S.left} of ${P.set.size} letters still hidden!`);
+  $('msg').className='';
+}
+function renderStats(){
+  const pct=stats.played?Math.round(stats.won/stats.played*100):0;
+  $('stats').innerHTML=[[stats.played,'Played'],[pct+'%','Won'],[stats.streak,'Streak'],[stats.best,'Best']].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('');
+  const mx=Math.max(1,...stats.dist),cb=S&&S.daily&&S.won?bucket():-1;
+  $('bars').innerHTML=stats.dist.map((n,i)=>`<div class="bar"><span>${BUCKETS[i]}</span><i class="${i===cb?'now':''}" style="width:${Math.max(8,n/mx*100)}%">${n}</i></div>`).join('');
+}
+function shareText(){
+  const seq=S.picks.map(c=>P.set.has(c)?'🟩':'🟥').join('')+'⬛'.repeat(S.wrongSolves.length)+(S.won&&S.how==='solved'?'🌸':'');
+  const line=!S.won?'Lost my leaves':S.how==='solved'?`Rooted with ${S.left}/${P.set.size} letters hidden`:'Filled it all in';
+  return `Rootmap ${S.daily?'#'+(S.day+1):'practice'} · ${P.cat}\n${seq}\n${line}`;
+}
+
+$('kb').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)press(b.dataset.k)});
+addEventListener('keydown',e=>{if(overlay()||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='Escape'&&typing){typing=false;cur='';render();return}
+  const k=e.key==='Enter'?'enter':e.key==='Backspace'?'back':e.key.toLowerCase();
+  if(k==='enter'||k==='back'||/^[a-z]$/.test(k)){e.preventDefault();press(k)}});
+$('solveBtn').addEventListener('click',()=>{typing=!typing;cur='';msg(typing?'Type the root, then press Enter.':'');render()});
+$('newBtn').addEventListener('click',()=>{let i;do i=Math.floor(Math.random()*PUZ.length);while(i===S.i);S=fresh(i,false);typing=false;cur='';msg('');render()});
+$('logBtn').addEventListener('click',async()=>{const L=(S.log||[]).map((e,n)=>`${n+1}. ${(e.t/1000).toFixed(1)}s ${e.a==='pick'?'pick '+e.c.toUpperCase()+(e.hit?' (in)':' (miss)')+' · '+e.hidden+' root letters still hidden':'solve '+e.c.toUpperCase()+(e.hit?' (correct)':' (wrong)')}`).join('\n');const txt=`Rootmap attempt log · puzzle ${S.i+1} · ${P.cat}\nResult: ${S.won?'won ('+S.how+', '+S.left+'/'+P.set.size+' hidden)':'lost'} · misses ${misses()}/${LIVES}\n${L}`;try{await navigator.clipboard.writeText(txt);msg('Log copied. Paste it in the chat.')}catch(e){msg("Couldn't copy here",true)}});
+
+// Welcome screen and guide
+const GS='Quillwort will quilt our troll.'.split(' ').map(w=>{const m=w.match(/^(.*?)([.,]*)$/);return{t:m[1].toLowerCase(),p:m[2]}});
+const STEPS=[
+ {t:'Find the root',b:'A sentence hides behind the tiles. Its first word, outlined in lime, is the <b>root</b>. The category is your first clue.',show:'',note:''},
+ {t:'Pick letters',b:'Pick a letter and it fills in <b>everywhere</b> it appears. Here, L shows up in four of the five words.',show:'l',note:'7 Ls.'},
+ {t:'Every word grows from the root',b:"Every other word is spelled <b>only with the root's letters</b>. A letter that isn't in the root isn't anywhere, and guessing it costs one of your <b>five leaves</b>.",show:'l',miss:1,note:'No E. A leaf falls.',bad:1},
+ {t:'Solve the root',b:'Think you know it? Press <b>Solve the root</b> and type it. After L, O and T, the root reads <b>_ _ _ L L _ O _ T</b>. With "a plant," that\'s enough to try QUILLWORT.',show:'lot',miss:1,note:''},
+ {t:'Solve early, score big',b:'Solving early leaves letters hidden, and that\'s your score. Here, 5 of 8 root letters were still hidden: top tier. A wrong solve costs a leaf.',show:'*',miss:1,note:'Rooted with 5 of 8 letters hidden!',tiers:1}
+];
+let gi=0;
+function drawGuide(){
+  const st=STEPS[gi];
+  $('gStep').textContent=`${gi+1} of ${STEPS.length}`;
+  $('gTitle').textContent=st.t;$('gBody').innerHTML=st.b;
+  $('gLeaves').innerHTML=Array.from({length:5},(_,k)=>`<span class="${k<5-(st.miss||0)?'':'gone'}">${LEAF}</span>`).join('');
+  $('gBoard').innerHTML=GS.map((w,j)=>`<div class="w${j===0?' root':''}">${[...w.t].map(c=>{const on=st.show==='*'||st.show.includes(c);return `<span class="${on?'on':''}">${on?c:''}</span>`}).join('')}${w.p?`<i>${w.p}</i>`:''}</div>`).join('');
+  $('gNote').textContent=st.note;$('gNote').className=st.bad?'bad':'';
+  $('gTiers').hidden=!st.tiers;
+  $('gDots').innerHTML=STEPS.map((_,k)=>`<i class="${k===gi?'on':''}"></i>`).join('');
+  $('gBack').disabled=gi===0;
+  $('gNext').textContent=gi===STEPS.length-1?'Start playing':'Next';
+}
+function openGuide(){gi=0;$('welcome').hidden=true;$('guide').hidden=false;drawGuide();$('gNext').focus()}
+function closeAll(){$('welcome').hidden=true;$('guide').hidden=true;store.set('rootmap-seen-guide',true)}
+const overlay=()=>!$('welcome').hidden||!$('guide').hidden;
+$('wDate').textContent=`Rootmap #${day+1} · ${now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}`;
+$('wPlay').addEventListener('click',()=>{if(!store.get('rootmap-seen-guide',false))openGuide();else closeAll()});
+$('wHow').addEventListener('click',openGuide);
+$('gBack').addEventListener('click',()=>{if(gi>0){gi--;drawGuide()}});
+$('gNext').addEventListener('click',()=>{if(gi<STEPS.length-1){gi++;drawGuide()}else closeAll()});
+addEventListener('keydown',e=>{if($('guide').hidden)return;if(e.key==='ArrowRight')$('gNext').click();else if(e.key==='ArrowLeft')$('gBack').click();else if(e.key==='Escape')closeAll()});
+$('helpBtn').addEventListener('click',openGuide);
+$('shareBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(shareText());msg('Result copied')}catch(e){msg("Couldn't copy here",true)}});
+
+const h=window.claude?.hot;
+h?.snapshot?.(()=>S);
+const boot=d=>start(d&&d.i!=null?d:null);
+h?.ready?h.ready(d=>{boot(d);if(d&&d.i!=null)closeAll()}):boot(h?.data??{});
+}
+</script>
+</body>
+</html>
