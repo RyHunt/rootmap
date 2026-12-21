@@ -10,7 +10,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rootmap</title>
-<meta name="claude:search" content="Rootmap is a daily letter-guessing sentence puzzle, like Wheel of Fortune or hangman. It opens on a welcome screen and a step-by-step how-to-play guide; then a hidden sentence sits under a category, every word spelled only with the letters of its first word, the root. Pick letters, avoid five misses, and solve the root early to win with letters still hidden. Forest-green board with lime tiles and a shareable result.">
+<meta name="claude:search" content="Rootmap is a daily letter-guessing sentence puzzle, like Wheel of Fortune or hangman. It opens on a welcome screen and a step-by-step how-to-play guide; then a hidden sentence sits under a category, every word spelled only with the letters of its first word, the root. Pick letters, avoid five misses, and solve the root early to win with letters still hidden, then press Next puzzle for another. Forest-green board with lime tiles and a shareable result.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -154,6 +154,7 @@ main{max-width:720px;margin:0 auto;padding-block:20px 8px;display:grid;gap:16px}
   <div id="slots" hidden></div>
   <div id="solveRow">
     <button class="pill go" id="solveBtn">Solve the root</button>
+    <button class="pill go" id="nextBtn" hidden>Next puzzle</button>
     <button class="pill" id="shareBtn" hidden>Copy result</button>
     <button class="pill" id="logBtn" hidden>Copy attempt log</button>
   </div>
@@ -233,7 +234,7 @@ function render(){
   $('slots').innerHTML=Array.from({length:n},(_,k)=>`<span>${cur[k]||''}</span>`).join('');
   $('solveBtn').hidden=S.done;
   $('solveBtn').textContent=typing?'Cancel':'Solve the root';
-  $('shareBtn').hidden=!S.done;$('logBtn').hidden=!S.done;
+  $('shareBtn').hidden=!S.done;$('nextBtn').hidden=!S.done;$('logBtn').hidden=!S.done;
   renderStats();
   last=null;
 }
@@ -264,6 +265,7 @@ function submit(){
 }
 function finish(won,how){
   S.done=true;S.won=won;S.how=how||'';S.left=hidden();
+  {const pl=store.get('rootmap-played',[]);if(!pl.includes(P.root)){pl.push(P.root);store.set('rootmap-played',pl)}}
   if(S.daily){stats.played++;if(won){stats.won++;stats.streak++;stats.best=Math.max(stats.best,stats.streak);stats.dist[bucket()]++}else stats.streak=0;store.set('rootmap2-stats',stats)}
   endMsg();
 }
@@ -292,7 +294,12 @@ addEventListener('keydown',e=>{if(overlay()||e.metaKey||e.ctrlKey||e.altKey)retu
   const k=e.key==='Enter'?'enter':e.key==='Backspace'?'back':e.key.toLowerCase();
   if(k==='enter'||k==='back'||/^[a-z]$/.test(k)){e.preventDefault();press(k)}});
 $('solveBtn').addEventListener('click',()=>{typing=!typing;cur='';msg(typing?'Type the root, then press Enter.':'');render()});
-$('newBtn').addEventListener('click',()=>{let i;do i=Math.floor(Math.random()*PUZ.length);while(i===S.i);S=fresh(i,false);typing=false;cur='';msg('');render()});
+function nextIndex(){const pl=new Set(store.get('rootmap-played',[]));
+  for(let k=1;k<=PUZ.length;k++){const i=(S.i+k)%PUZ.length;if(!pl.has(PUZ[i].root))return i}
+  let i;do i=Math.floor(Math.random()*PUZ.length);while(i===S.i);return i}
+function loadNext(){S=fresh(nextIndex(),false);typing=false;cur='';msg('');render();scrollTo({top:0,behavior:'smooth'})}
+$('newBtn').addEventListener('click',loadNext);
+$('nextBtn').addEventListener('click',loadNext);
 $('logBtn').addEventListener('click',async()=>{const L=(S.log||[]).map((e,n)=>`${n+1}. ${(e.t/1000).toFixed(1)}s ${e.a==='pick'?'pick '+e.c.toUpperCase()+(e.hit?' (in)':' (miss)')+' · '+e.hidden+' root letters still hidden':'solve '+e.c.toUpperCase()+(e.hit?' (correct)':' (wrong)')}`).join('\n');const txt=`Rootmap attempt log · puzzle ${S.i+1} · ${P.cat}\nResult: ${S.won?'won ('+S.how+', '+S.left+'/'+P.set.size+' hidden)':'lost'} · misses ${misses()}/${LIVES}\n${L}`;try{await navigator.clipboard.writeText(txt);msg('Log copied. Paste it in the chat.')}catch(e){msg("Couldn't copy here",true)}});
 
 // Welcome screen and guide
